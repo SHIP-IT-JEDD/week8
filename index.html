@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Keyring Paradox</title>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<style>
+  :root {
+    --bg: #faf9f7;
+    --text: #1a1a1a;
+    --muted: #666;
+    --accent: #8b0000;
+    --border: #d4d0c8;
+    --card: #f4f2ee;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    font-size: 16px;
+  }
+  .page-wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+  header {
+    border-bottom: 2px solid var(--text);
+    padding-bottom: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  header .kicker {
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+  header h1 {
+    font-size: 2rem;
+    font-weight: normal;
+    letter-spacing: -0.01em;
+    margin-bottom: 0.75rem;
+  }
+  header .epigraph {
+    font-style: italic;
+    color: var(--muted);
+    font-size: 0.92rem;
+    max-width: 620px;
+    border-left: 3px solid var(--border);
+    padding-left: 1rem;
+    margin-top: 0.75rem;
+  }
+  header .epigraph cite {
+    display: block;
+    font-style: normal;
+    margin-top: 0.25rem;
+    font-size: 0.82rem;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 2rem;
+    align-items: start;
+  }
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .sidebar {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 1.25rem;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    position: sticky;
+    top: 1rem;
+  }
+  .sidebar h3 {
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+  }
+  .sidebar p { margin-bottom: 0.75rem; color: var(--muted); }
+  .sidebar p:last-child { margin-bottom: 0; }
+
+  /* score strip */
+  .score-strip {
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--text);
+    background: var(--card);
+    padding: 0.7rem 1rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: baseline;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+  }
+  .score-strip .score-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .score-strip .score-num {
+    font-size: 1.1rem;
+  }
+  .score-strip .score-note {
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-style: italic;
+    margin-left: auto;
+  }
+
+  #chart-container {
+    width: 100%;
+    height: 380px;
+    margin-bottom: 1.25rem;
+  }
+
+  /* bet area */
+  .bet-area {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 0.9rem 1.25rem;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    min-height: 3rem;
+    transition: border-left-color 0.3s;
+  }
+  .bet-area.locked {
+    border-left-color: #2e7d32;
+  }
+  .bet-area .bet-prompt {
+    font-size: 0.85rem;
+    color: var(--muted);
+    flex: 1;
+    min-width: 160px;
+  }
+  .bet-area .bet-prompt strong { color: var(--text); }
+
+  .controls {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+  .slider-label {
+    font-size: 0.82rem;
+    color: var(--muted);
+    white-space: nowrap;
+    min-width: 120px;
+  }
+  input[type=range] {
+    flex: 1;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .slider-val {
+    font-size: 0.82rem;
+    color: var(--muted);
+    min-width: 36px;
+    text-align: right;
+  }
+  .btn-row {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+  }
+  button {
+    font-family: inherit;
+    font-size: 0.82rem;
+    padding: 0.45rem 1rem;
+    cursor: pointer;
+    border: 1px solid var(--text);
+    background: transparent;
+    color: var(--text);
+    letter-spacing: 0.04em;
+    transition: background 0.15s, color 0.15s;
+  }
+  button:hover:not(:disabled) { background: var(--text); color: var(--bg); }
+  button:disabled { opacity: 0.38; cursor: default; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover:not(:disabled) { background: #6b0000; border-color: #6b0000; }
+  button.commit-btn {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-size: 0.82rem;
+    padding: 0.45rem 1.1rem;
+  }
+  button.commit-btn:hover:not(:disabled) { background: #6b0000; }
+  button.commit-btn.committed {
+    background: #2e7d32;
+    border-color: #2e7d32;
+    cursor: default;
+  }
+  button.commit-btn.committed:hover { background: #2e7d32; }
+
+  /* theory cards */
+  .meters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+  .meter-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top-width: 3px;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    transition: border-color 0.15s, opacity 0.2s;
+    user-select: none;
+  }
+  .meter-card:hover:not(.no-select) { border-color: #999; }
+  .meter-card.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .meter-card.committed-card { outline: 2px solid #2e7d32; outline-offset: 1px; }
+  .meter-card.no-select { cursor: default; }
+  .meter-card.dimmed { opacity: 0.45; }
+  .theory-name {
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 0.3rem;
+  }
+  .theory-fit {
+    font-size: 0.70rem;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+    min-height: 1rem;
+  }
+  .surprise-bar-wrap {
+    background: #e8e4dc;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .surprise-bar {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.25s;
+  }
+  .surprise-val {
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 0.25rem;
+  }
+
+  #verdict {
+    font-size: 0.9rem;
+    color: var(--muted);
+    font-style: italic;
+    min-height: 1.6rem;
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  #verdict strong { color: var(--text); font-style: normal; }
+  #verdict.correct { color: #2e7d32; }
+  #verdict.wrong   { color: var(--accent); }
+
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.1rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 1rem;
+  }
+  .leg-item { display: flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+  .leg-item.no-click { cursor: default; }
+  .leg-swatch { width: 22px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+  .leg-swatch.dashed {
+    background: repeating-linear-gradient(90deg,#1a1a1a 0,#1a1a1a 4px,transparent 4px,transparent 8px);
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+<header>
+  <div class="kicker">Philosophy of Science &mdash; Interactive Demonstration</div>
+  <h1>The Keyring Paradox</h1>
+  <p style="max-width:640px; margin-bottom:0.75rem; font-size:0.95rem;">
+    In 1960, Eugene Wigner marveled that mathematics fits physical reality with uncanny
+    precision &mdash; then immediately worried that it might fit <em>too many</em> realities.
+    He imagined a man with a bunch of keys who always opens the right door on the first or
+    second try, and grows skeptical that the coordination is unique.
+  </p>
+  <blockquote class="epigraph">
+    "He became skeptical concerning the uniqueness of the coordination between keys and doors."
+    <cite>&mdash; Eugene Wigner, <em>The Unreasonable Effectiveness of Mathematics in the Natural Sciences</em> (1960)</cite>
+  </blockquote>
+</header>
+
+<div class="layout">
+<div class="main-col">
+
+  <!-- score strip -->
+  <div class="score-strip">
+    <div>
+      <div class="score-label">Universes played</div>
+      <div class="score-num" id="score-played">0</div>
+    </div>
+    <div>
+      <div class="score-label">Correct predictions</div>
+      <div class="score-num" id="score-correct">0</div>
+    </div>
+    <div>
+      <div class="score-label">Hit rate</div>
+      <div class="score-num" id="score-rate">&mdash;</div>
+    </div>
+    <div class="score-note" id="score-note">Chance level is 20% (1 in 5).</div>
+  </div>
+
+  <div id="chart-container"></div>
+
+  <div class="legend-row" id="legend-row"></div>
+
+  <!-- bet area -->
+  <div class="bet-area" id="bet-area">
+    <div class="bet-prompt" id="bet-prompt">
+      Select a theory below, then <strong>commit</strong> your prediction before revealing.
+    </div>
+    <button class="commit-btn" id="commit-btn" disabled>Commit prediction</button>
+  </div>
+
+  <div class="controls">
+    <div class="slider-row">
+      <span class="slider-label">Reveal the future</span>
+      <input type="range" id="reveal-slider" min="0" max="100" value="0">
+      <span class="slider-val" id="reveal-val">0%</span>
+      <button id="play-btn" style="padding:0.35rem 0.75rem; font-size:0.78rem; white-space:nowrap;">&#9654; Play</button>
+    </div>
+    <div style="font-size:0.78rem;color:var(--muted);">
+      Drag right to extrapolate beyond the observed window. Watch the theories diverge.
+    </div>
+    <div class="btn-row">
+      <button class="primary" id="new-universe-btn">New universe &rarr;</button>
+      <button id="reset-btn">Reset view</button>
+    </div>
+  </div>
+
+  <div id="verdict"></div>
+
+  <div class="meters" id="meters"></div>
+
+</div><!-- /main-col -->
+
+<div class="sidebar">
+  <h3>What you are seeing</h3>
+  <p>The gray dots are "observed data" &mdash; measurements from a narrow window of some natural process. All five colored curves are mathematical theories fit to exactly this data.</p>
+  <p>In the <strong>observed window</strong>, they are nearly indistinguishable. This is the miracle Wigner celebrated: mathematics fits nature with unreasonable precision.</p>
+  <p>Outside the window, the theories <strong>fan out wildly</strong>. One of them happens to track the hidden true law (dashed black). But which one? You cannot tell from the data alone.</p>
+  <p>Wigner's question was not "why does math work?" but "which math, and how do we know?" The keyring opens the door &mdash; but perhaps any key would have worked.</p>
+  <p style="border-top:1px solid var(--border);padding-top:0.75rem;margin-top:0.25rem;">
+    <strong>Commit your prediction first.</strong> Only locked bets count toward your score. If you can reliably beat 20%, you have answered Wigner.
+  </p>
+</div>
+</div><!-- /layout -->
+
+</div><!-- /page-wrap -->
+
+<script>
+const PALETTE = ['#c0392b','#2471a3','#1e8449','#7d3c98','#d4ac0d'];
+const TRUE_COLOR = '#1a1a1a';
+const OBS_COLOR  = '#999';
+
+// ── state ────────────────────────────────────────────────────────────────────
+let universe      = null;
+let selectedTheory = null;  // hovered/clicked before commit
+let betLocked     = false;
+let lockedTheory  = null;
+let revealPct     = 0;
+let animFrame     = null;  // play animation handle
+let score = { played: 0, correct: 0, scored: false };
+
+// ── math helpers ─────────────────────────────────────────────────────────────
+function linspace(a, b, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(a + (b - a) * i / (n - 1));
+  return out;
+}
+function randn() {
+  let u = 0, v = 0;
+  while (!u) u = Math.random();
+  while (!v) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+function randBetween(a, b) { return a + Math.random() * (b - a); }
+
+function polyFit(xs, ys, deg) {
+  const n = xs.length, d = deg + 1;
+  const A = xs.map(x => Array.from({length: d}, (_, j) => Math.pow(x, j)));
+  const AtA = Array.from({length: d}, () => new Array(d).fill(0));
+  const Aty = new Array(d).fill(0);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < d; j++) {
+      Aty[j] += A[i][j] * ys[i];
+      for (let k = 0; k < d; k++) AtA[j][k] += A[i][j] * A[i][k];
+    }
+  return luSolve(AtA, Aty);
+}
+function polyEval(c, x) { return c.reduce((s, ci, i) => s + ci * Math.pow(x, i), 0); }
+
+function luSolve(A, b) {
+  const n = A.length;
+  const a = A.map(r => [...r]);
+  const x = [...b];
+  for (let col = 0; col < n; col++) {
+    let maxVal = 0, maxRow = col;
+    for (let row = col; row < n; row++)
+      if (Math.abs(a[row][col]) > maxVal) { maxVal = Math.abs(a[row][col]); maxRow = row; }
+    [a[col], a[maxRow]] = [a[maxRow], a[col]];
+    [x[col], x[maxRow]] = [x[maxRow], x[col]];
+    if (Math.abs(a[col][col]) < 1e-12) continue;
+    for (let row = col + 1; row < n; row++) {
+      const f = a[row][col] / a[col][col];
+      for (let k = col; k < n; k++) a[row][k] -= f * a[col][k];
+      x[row] -= f * x[col];
+    }
+  }
+  const out = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    out[i] = x[i];
+    for (let j = i + 1; j < n; j++) out[i] -= a[i][j] * out[j];
+    out[i] /= a[i][i] || 1;
+  }
+  return out;
+}
+
+function fourierFit(xs, ys, K, period) {
+  const w = 2 * Math.PI / period, n = xs.length, d = 1 + 2 * K;
+  const A = xs.map(x => {
+    const row = [1];
+    for (let k = 1; k <= K; k++) { row.push(Math.cos(k*w*x)); row.push(Math.sin(k*w*x)); }
+    return row;
+  });
+  const AtA = Array.from({length: d}, () => new Array(d).fill(0));
+  const Aty = new Array(d).fill(0);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < d; j++) {
+      Aty[j] += A[i][j] * ys[i];
+      for (let k = 0; k < d; k++) AtA[j][k] += A[i][j] * A[i][k];
+    }
+  return {coeffs: luSolve(AtA, Aty), w, K};
+}
+function fourierEval({coeffs, w, K}, x) {
+  let y = coeffs[0];
+  for (let k = 1; k <= K; k++) {
+    y += coeffs[1+2*(k-1)] * Math.cos(k*w*x);
+    y += coeffs[2+2*(k-1)] * Math.sin(k*w*x);
+  }
+  return y;
+}
+
+function hingeFit(xs, ys, K) {
+  const xMin = Math.min(...xs), xMax = Math.max(...xs);
+  const knots = linspace(xMin, xMax, K+2).slice(1,-1);
+  const n = xs.length, d = 2 + knots.length;
+  const A = xs.map(x => [1, x, ...knots.map(k => Math.max(0, x-k))]);
+  const AtA = Array.from({length: d}, () => new Array(d).fill(0));
+  const Aty = new Array(d).fill(0);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < d; j++) {
+      Aty[j] += A[i][j] * ys[i];
+      for (let k = 0; k < d; k++) AtA[j][k] += A[i][j] * A[i][k];
+    }
+  return {coeffs: luSolve(AtA, Aty), knots};
+}
+function hingeEval({coeffs, knots}, x) {
+  return coeffs[0] + coeffs[1]*x + knots.reduce((s, k, i) => s + coeffs[2+i]*Math.max(0,x-k), 0);
+}
+
+// ── true laws ────────────────────────────────────────────────────────────────
+const TRUE_LAWS = [
+  { name:'Sinusoidal',
+    fn:(x,p) => p.A*Math.sin(p.w*x+p.phi)+p.b,
+    gen:() => ({A:randBetween(1,3), w:randBetween(0.8,2.5), phi:randBetween(0,Math.PI), b:randBetween(-1,1)}) },
+  { name:'Cubic',
+    fn:(x,p) => p.a3*x**3+p.a2*x**2+p.a1*x+p.a0,
+    gen:() => ({a3:randBetween(-0.15,0.15), a2:randBetween(-0.5,0.5), a1:randBetween(-1,1), a0:randBetween(-1,1)}) },
+  { name:'Exponential decay',
+    fn:(x,p) => p.A*Math.exp(p.r*x)+p.c,
+    gen:() => ({A:randBetween(1,4), r:randBetween(-0.6,-0.1), c:randBetween(-0.5,0.5)}) },
+  { name:'Logistic growth',
+    fn:(x,p) => p.L/(1+Math.exp(-p.k*(x-p.x0))),
+    gen:() => ({L:randBetween(3,6), k:randBetween(0.5,1.5), x0:randBetween(2,5)}) },
+  { name:'Damped oscillation',
+    fn:(x,p) => p.A*Math.exp(-p.d*x)*Math.cos(p.w*x+p.phi),
+    gen:() => ({A:randBetween(2,5), d:randBetween(0.1,0.4), w:randBetween(1,3), phi:randBetween(0,Math.PI)}) }
+];
+
+// ── generate universe ─────────────────────────────────────────────────────────
+function generateUniverse() {
+  const law = TRUE_LAWS[Math.floor(Math.random() * TRUE_LAWS.length)];
+  const params = law.gen();
+  const trueFn = x => law.fn(x, params);
+
+  const xObsMin = randBetween(0, 2);
+  const xObsMax = xObsMin + randBetween(3, 5);
+  const xExtraMax = xObsMax + randBetween(4, 8);
+  const nObs = 14;
+  const xObs = linspace(xObsMin, xObsMax, nObs).map(x => x + randn()*0.05);
+  const noiseScale = randBetween(0.08, 0.22);
+  const yObs = xObs.map(x => trueFn(x) + randn()*noiseScale);
+
+  const period = (xObsMax - xObsMin) * 1.5;
+  const theories = [
+    { name:'Linear',        color:PALETTE[0], fit:polyFit(xObs,yObs,1),                eval:function(x){return polyEval(this.fit,x);} },
+    { name:'Cubic',         color:PALETTE[1], fit:polyFit(xObs,yObs,3),                eval:function(x){return polyEval(this.fit,x);} },
+    { name:'Degree-6 Poly', color:PALETTE[2], fit:polyFit(xObs,yObs,6),                eval:function(x){return polyEval(this.fit,x);} },
+    { name:'Fourier Series',color:PALETTE[3], fit:fourierFit(xObs,yObs,3,period),      eval:function(x){return fourierEval(this.fit,x);} },
+    { name:'Piecewise',     color:PALETTE[4], fit:hingeFit(xObs,yObs,5),               eval:function(x){return hingeEval(this.fit,x);} },
+  ];
+
+  const xExtra = linspace(xObsMax + 0.5, xExtraMax, 40);
+  const yTrueExtra = xExtra.map(trueFn);
+  const rmses = theories.map(t => {
+    const yp = xExtra.map(x => { try { const v=t.eval(x); return isFinite(v)?v:1e6; } catch(e){return 1e6;} });
+    return Math.sqrt(yp.reduce((s,y,i) => s+(y-yTrueExtra[i])**2, 0)/yp.length);
+  });
+  const winnerIdx = rmses.indexOf(Math.min(...rmses));
+  return { trueFn, law, xObsMin, xObsMax, xExtraMax, xObs, yObs, theories, winnerIdx, rmses };
+}
+
+// ── build chart traces ────────────────────────────────────────────────────────
+function buildTraces(u, pct) {
+  const reveal = pct / 100;
+  const xFull = linspace(u.xObsMin, u.xExtraMax, 300);
+  const xRevealEnd = u.xObsMax + reveal * (u.xExtraMax - u.xObsMax);
+
+  const traces = [];
+
+  // true law (revealed gradually)
+  const yTrue = xFull.map(u.trueFn);
+  traces.push({
+    x: xFull,
+    y: xFull.map((x,i) => x <= xRevealEnd ? yTrue[i] : null),
+    mode: 'lines', name: 'True law',
+    line: {color: TRUE_COLOR, width: 2.5, dash: 'dash'},
+    connectgaps: false,
+    hovertemplate: 'True law: %{y:.2f}<extra></extra>'
+  });
+
+  // observed data
+  traces.push({
+    x: u.xObs, y: u.yObs,
+    mode: 'markers', name: 'Observed data',
+    marker: {color: OBS_COLOR, size: 7},
+    hovertemplate: 'Observed: %{y:.2f}<extra></extra>'
+  });
+
+  // candidate theories
+  u.theories.forEach((t, idx) => {
+    const isHighlighted = betLocked ? (idx === lockedTheory) : (idx === selectedTheory);
+    const yPred = xFull.map(x => {
+      try { const v = t.eval(x); return (isFinite(v) && Math.abs(v) < 200) ? v : null; }
+      catch(e) { return null; }
+    });
+    traces.push({
+      x: xFull, y: yPred,
+      mode: 'lines', name: t.name,
+      line: {color: t.color, width: isHighlighted ? 2.8 : 1.6},
+      opacity: isHighlighted ? 1.0 : 0.65,
+      connectgaps: false,
+      hovertemplate: t.name + ': %{y:.2f}<extra></extra>'
+    });
+  });
+
+  // observed window shading
+  traces.push({
+    x:[u.xObsMin,u.xObsMin,u.xObsMax,u.xObsMax],
+    y:[-200,200,200,-200],
+    fill:'toself', fillcolor:'rgba(200,200,200,0.10)',
+    line:{width:0}, mode:'lines', showlegend:false, hoverinfo:'skip'
+  });
+
+  return traces;
+}
+
+function getLayout(u) {
+  const yArr = u.yObs;
+  const yMid = (Math.max(...yArr) + Math.min(...yArr)) / 2;
+  const yRange = [yMid - 9, yMid + 9];
+  return {
+    margin: {t:16, b:40, l:48, r:16},
+    paper_bgcolor:'#faf9f7', plot_bgcolor:'#faf9f7',
+    showlegend: false,
+    xaxis: {
+      title:{text:'x', font:{family:'Georgia',size:13}},
+      range:[u.xObsMin-0.3, u.xExtraMax+0.2],
+      gridcolor:'#e8e4dc', zeroline:false,
+      tickfont:{family:'Georgia',size:11}
+    },
+    yaxis: {
+      title:{text:'y', font:{family:'Georgia',size:13}},
+      range: yRange, gridcolor:'#e8e4dc', zeroline:false,
+      tickfont:{family:'Georgia',size:11}
+    },
+    shapes:[{
+      type:'line', x0:u.xObsMax, x1:u.xObsMax, y0:yRange[0], y1:yRange[1],
+      line:{color:'#bbb', width:1, dash:'dot'}
+    }],
+    annotations:[{
+      x:(u.xObsMin+u.xObsMax)/2, y:yRange[1]-0.5,
+      xref:'x', yref:'y', text:'Observed window',
+      showarrow:false, font:{family:'Georgia',size:11,color:'#aaa'}
+    }]
+  };
+}
+
+// ── render pieces ─────────────────────────────────────────────────────────────
+function renderLegend(u) {
+  const row = document.getElementById('legend-row');
+  row.innerHTML = '';
+  [{label:'True law (hidden)', cls:'dashed', color:null, no:true},
+   {label:'Observed data', cls:'', color:'#999', no:true}].forEach(({label,cls,color,no}) => {
+    const d = document.createElement('div');
+    d.className = 'leg-item no-click';
+    d.innerHTML = `<div class="leg-swatch ${cls}" style="${color?'background:'+color:''}"></div><span>${label}</span>`;
+    row.appendChild(d);
+  });
+  u.theories.forEach((t,idx) => {
+    const d = document.createElement('div');
+    d.className = 'leg-item';
+    d.innerHTML = `<div class="leg-swatch" style="background:${t.color}"></div><span>${t.name}</span>`;
+    d.addEventListener('click', () => selectTheory(idx));
+    row.appendChild(d);
+  });
+}
+
+function renderMeters(u, pct) {
+  const container = document.getElementById('meters');
+  container.innerHTML = '';
+  const reveal = pct / 100;
+  const xRevealEnd = u.xObsMax + reveal*(u.xExtraMax-u.xObsMax);
+  const xExt = linspace(u.xObsMax+0.1, Math.max(u.xObsMax+0.15, xRevealEnd), 30);
+  const yTrueExt = xExt.map(u.trueFn);
+  const maxRmse = Math.max(...u.rmses) || 1;
+  const spoilerThreshold = 80;
+
+  u.theories.forEach((t, idx) => {
+    let curRmse = 0;
+    if (xRevealEnd > u.xObsMax + 0.2) {
+      const yp = xExt.map(x => { try { const v=t.eval(x); return isFinite(v)?v:1e6; } catch(e){return 1e6;} });
+      curRmse = Math.sqrt(yp.reduce((s,y,i) => s+(y-yTrueExt[i])**2, 0)/yp.length);
+    }
+    const barPct = Math.min(100, (curRmse/(maxRmse*0.8))*100);
+    const isWinner = idx === u.winnerIdx;
+    const isLocked = betLocked && idx === lockedTheory;
+    const isSelected = !betLocked && idx === selectedTheory;
+
+    const card = document.createElement('div');
+    card.className = 'meter-card' +
+      (betLocked ? ' no-select' : '') +
+      (isLocked ? ' committed-card' : (isSelected ? ' selected' : '')) +
+      (betLocked && !isLocked ? ' dimmed' : '');
+    card.style.borderTopColor = t.color;
+
+    const badge = isWinner && pct >= spoilerThreshold
+      ? '<span style="color:#2e7d32;font-weight:bold">&#10003; truth</span>'
+      : (isLocked ? '<span style="color:#2e7d32">your bet</span>' : '&nbsp;');
+
+    card.innerHTML = `
+      <div class="theory-name" style="color:${t.color}">${t.name}</div>
+      <div class="theory-fit">${badge}</div>
+      <div class="surprise-bar-wrap">
+        <div class="surprise-bar" style="width:${barPct}%;background:${t.color}"></div>
+      </div>
+      <div class="surprise-val">error: ${curRmse > 0 ? curRmse.toFixed(2) : '—'}</div>`;
+
+    if (!betLocked) card.addEventListener('click', () => selectTheory(idx));
+    container.appendChild(card);
+  });
+}
+
+function renderVerdict(u, pct) {
+  const el = document.getElementById('verdict');
+  el.className = '';
+  if (!betLocked) {
+    if (pct < 5) {
+      el.innerHTML = 'Select a theory and commit your prediction before you look.';
+    } else {
+      el.innerHTML = 'You are peeking &mdash; lock in a theory first to score a point.';
+    }
+    return;
+  }
+  if (pct < 15) {
+    el.innerHTML = `Bet locked: <strong>${u.theories[lockedTheory].name}</strong>. Now drag the slider to reveal the future.`;
+    return;
+  }
+  if (pct < 70) {
+    el.innerHTML = `Watching <strong>${u.theories[lockedTheory].name}</strong>. Keep going&hellip;`;
+    return;
+  }
+  const correct = lockedTheory === u.winnerIdx;
+  const winner  = u.theories[u.winnerIdx];
+  if (correct) {
+    el.className = 'correct';
+    el.innerHTML = `<strong>${u.theories[lockedTheory].name}</strong> tracked the truth. Wigner&#8217;s question: how did you know, before you looked?`;
+  } else {
+    el.className = 'wrong';
+    el.innerHTML = `<strong>${u.theories[lockedTheory].name}</strong> diverged. <strong>${winner.name}</strong> fit better. Could you have known from the data alone?`;
+  }
+
+  // score once per universe at pct >= 70
+  if (!score.scored) {
+    score.scored = true;
+    score.played++;
+    if (correct) score.correct++;
+    renderScore();
+  }
+}
+
+function renderScore() {
+  document.getElementById('score-played').textContent  = score.played;
+  document.getElementById('score-correct').textContent = score.correct;
+  const rate = score.played ? ((score.correct/score.played)*100).toFixed(0)+'%' : '—';
+  document.getElementById('score-rate').textContent = rate;
+  const note = document.getElementById('score-note');
+  if (score.played >= 5) {
+    const r = score.correct/score.played;
+    if (r > 0.45) note.textContent = 'Well above chance. Do you have a principle — or just luck?';
+    else if (r > 0.3) note.textContent = 'Slightly above chance. Wigner would be curious.';
+    else note.textContent = 'Near or below chance (20%). Wigner would not be surprised.';
+  } else {
+    note.textContent = 'Chance level is 20% (1 in 5).';
+  }
+}
+
+function renderBetArea(u) {
+  const area   = document.getElementById('bet-area');
+  const btn    = document.getElementById('commit-btn');
+  const prompt = document.getElementById('bet-prompt');
+  if (betLocked) {
+    area.classList.add('locked');
+    btn.textContent = 'Committed: ' + u.theories[lockedTheory].name;
+    btn.classList.add('committed');
+    btn.disabled = true;
+    prompt.innerHTML = 'Your prediction is locked. Now reveal the future.';
+  } else {
+    area.classList.remove('locked');
+    btn.classList.remove('committed');
+    btn.textContent = 'Commit prediction';
+    if (selectedTheory !== null) {
+      btn.disabled = false;
+      prompt.innerHTML = `You are selecting <strong>${u.theories[selectedTheory].name}</strong>. Commit before you reveal.`;
+    } else {
+      btn.disabled = true;
+      prompt.innerHTML = 'Select a theory below, then <strong>commit</strong> your prediction before revealing.';
+    }
+  }
+}
+
+function renderAll() {
+  if (!universe) return;
+  const traces = buildTraces(universe, revealPct);
+  const layout = getLayout(universe);
+  const container = document.getElementById('chart-container');
+  if (!container._pinit) {
+    Plotly.newPlot('chart-container', traces, layout, {responsive:true, displayModeBar:false, scrollZoom:false});
+    container._pinit = true;
+  } else {
+    Plotly.react('chart-container', traces, layout);
+  }
+  renderMeters(universe, revealPct);
+  renderVerdict(universe, revealPct);
+  renderBetArea(universe);
+}
+
+// ── actions ───────────────────────────────────────────────────────────────────
+function selectTheory(idx) {
+  if (betLocked) return;
+  selectedTheory = idx;
+  renderAll();
+}
+
+function commitBet() {
+  if (selectedTheory === null || betLocked) return;
+  betLocked    = true;
+  lockedTheory = selectedTheory;
+  renderAll();
+}
+
+function stopPlay() {
+  if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+  document.getElementById('play-btn').innerHTML = '&#9654; Play';
+}
+
+function startPlay() {
+  stopPlay();
+  const slider = document.getElementById('reveal-slider');
+  const start  = parseFloat(slider.value);
+  if (start >= 100) { revealPct = 0; slider.value = 0; }
+  const duration = 4000;
+  const startTime = performance.now();
+  const startPct  = parseFloat(slider.value);
+  document.getElementById('play-btn').innerHTML = '&#9646;&#9646; Stop';
+
+  function step(now) {
+    const elapsed = now - startTime;
+    const t = Math.min(elapsed / duration, 1);
+    const eased = t < 0.5 ? 2*t*t : -1+(4-2*t)*t; // ease in-out
+    revealPct = Math.round(startPct + (100 - startPct) * eased);
+    slider.value = revealPct;
+    document.getElementById('reveal-val').textContent = revealPct + '%';
+    renderAll();
+    if (t < 1) {
+      animFrame = requestAnimationFrame(step);
+    } else {
+      animFrame = null;
+      document.getElementById('play-btn').innerHTML = '&#9654; Play';
+    }
+  }
+  animFrame = requestAnimationFrame(step);
+}
+
+function newUniverse() {
+  stopPlay();
+  universe       = generateUniverse();
+  selectedTheory = null;
+  betLocked      = false;
+  lockedTheory   = null;
+  revealPct      = 0;
+  score.scored   = false;
+  document.getElementById('reveal-slider').value = 0;
+  document.getElementById('reveal-val').textContent = '0%';
+  document.getElementById('chart-container')._pinit = false;
+  renderLegend(universe);
+  renderAll();
+}
+
+// ── events ────────────────────────────────────────────────────────────────────
+document.getElementById('reveal-slider').addEventListener('input', function() {
+  stopPlay();
+  revealPct = parseInt(this.value);
+  document.getElementById('reveal-val').textContent = revealPct + '%';
+  renderAll();
+});
+document.getElementById('play-btn').addEventListener('click', function() {
+  if (animFrame) stopPlay(); else startPlay();
+});
+document.getElementById('commit-btn').addEventListener('click', commitBet);
+document.getElementById('new-universe-btn').addEventListener('click', newUniverse);
+document.getElementById('reset-btn').addEventListener('click', () => {
+  stopPlay();
+  revealPct = 0;
+  document.getElementById('reveal-slider').value = 0;
+  document.getElementById('reveal-val').textContent = '0%';
+  renderAll();
+});
+
+// ── init ──────────────────────────────────────────────────────────────────────
+newUniverse();
+</script>
+</body>
+</html>
